@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
+const { config } = require('../config/env');
 const { AppError } = require('./errorMiddleware');
 
 const ALLOWED_EXTENSIONS = new Set(['.pdf', '.doc', '.docx', '.txt', '.png', '.jpg', '.jpeg', '.csv']);
@@ -21,7 +22,10 @@ const storage = multer.diskStorage({
   destination: (req, _file, cb) => {
     const folder =
       req.user && req.user.role === 'STUDENT' ? 'documents' : 'materials';
-    const dest = path.resolve(__dirname, '..', 'uploads', folder);
+    const baseUploadDir = config.isVercel
+      ? path.join('/tmp', 'uploads')
+      : path.resolve(__dirname, '..', 'uploads');
+    const dest = path.join(baseUploadDir, folder);
     if (!fs.existsSync(dest)) {
       fs.mkdirSync(dest, { recursive: true });
     }

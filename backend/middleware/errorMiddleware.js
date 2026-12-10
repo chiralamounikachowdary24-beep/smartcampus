@@ -3,7 +3,9 @@ const path = require('path');
 const { config } = require('../config/env');
 const { sendError } = require('../utils/apiResponse');
 
-const ERROR_LOG_PATH = path.resolve(__dirname, '..', 'logs', 'error.log');
+const ERROR_LOG_PATH = config.isVercel
+  ? path.join('/tmp', 'error.log')
+  : path.resolve(__dirname, '..', 'logs', 'error.log');
 
 class AppError extends Error {
   constructor(message, statusCode = 500, errors = []) {

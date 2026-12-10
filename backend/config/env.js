@@ -4,17 +4,20 @@ const dotenv = require('dotenv');
 // Load environment variables from backend/.env
 dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
 
+const isVercel = Boolean(process.env.VERCEL);
+
 const config = {
   port: parseInt(process.env.PORT, 10) || 5000,
   nodeEnv: process.env.NODE_ENV || 'development',
+  isVercel,
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
   mongodbUri: process.env.MONGODB_URI || '',
   jwtSecret: process.env.JWT_SECRET || '',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  sqliteDbPath: process.env.SQLITE_DB_PATH
-    ? path.resolve(__dirname, '..', process.env.SQLITE_DB_PATH)
-    : process.env.VERCEL === '1'
+  sqliteDbPath: isVercel
     ? '/tmp/campusconnect.db'
+    : process.env.SQLITE_DB_PATH
+    ? path.resolve(__dirname, '..', process.env.SQLITE_DB_PATH)
     : path.resolve(__dirname, '..', 'database', 'campusconnect.db'),
   allowDevSeed: process.env.ALLOW_DEV_SEED === 'true',
 };
