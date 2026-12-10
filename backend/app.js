@@ -63,7 +63,31 @@ if (config.nodeEnv !== 'test') {
 }
 app.use(requestLogger);
 
-// 6. Modular REST API Routes
+// 6. Root & Modular REST API Routes
+app.get(['/', '/api'], (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'CampusConnect Backend API is running',
+    data: {
+      health: '/api/health',
+      frontend: config.clientUrl,
+      endpoints: [
+        '/api/auth',
+        '/api/departments',
+        '/api/students',
+        '/api/faculty',
+        '/api/events',
+        '/api/announcements',
+        '/api/complaints',
+        '/api/feedback',
+        '/api/notifications',
+        '/api/documents',
+        '/api/reports',
+      ],
+    },
+  });
+});
+
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/departments', departmentRoutes);
