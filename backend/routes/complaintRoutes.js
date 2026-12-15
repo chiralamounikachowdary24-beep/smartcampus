@@ -58,4 +58,12 @@ router.post(
   complaintController.addResponse
 );
 
+router.delete(
+  '/:id',
+  authorizeRoles('ADMIN', 'STUDENT'),
+  [param('id').isMongoId().withMessage('Invalid complaint ID')],
+  validateRequest,
+  complaintController.deleteComplaint
+);
+
 module.exports = router;

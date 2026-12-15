@@ -121,10 +121,26 @@ async function addComplaintResponse(id, message, user) {
   return getComplaintById(id, user);
 }
 
+async function deleteComplaint(id, user) {
+  const complaint = await Complaint.findById(id);
+  if (!complaint) {
+    throw new AppError('Complaint not found.', 404);
+  }
+
+  const isOwner = complaint.studentId.toString() === user._id.toString();
+  if (user.role !== 'ADMIN' && !(user.role === 'STUDENT' && isOwner)) {
+    throw new AppError('Access denied. You can only delete your own complaints.', 403);
+  }
+
+  await complaint.deleteOne();
+  return { deletedId: id };
+}
+
 module.exports = {
   getComplaints,
   getComplaintById,
   createComplaint,
   updateComplaintStatus,
   addComplaintResponse,
+  deleteComplaint,
 };

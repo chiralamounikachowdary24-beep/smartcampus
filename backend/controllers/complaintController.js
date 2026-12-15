@@ -68,10 +68,22 @@ const addResponse = asyncHandler(async (req, res) => {
   return sendSuccess(res, 201, 'Response added to complaint', complaint);
 });
 
+const deleteComplaint = asyncHandler(async (req, res) => {
+  const result = await complaintService.deleteComplaint(req.params.id, req.user);
+  await logActivity({
+    userId: req.user._id,
+    action: 'DELETE',
+    module: 'Complaints',
+    description: `Deleted complaint ${req.params.id}`,
+  });
+  return sendSuccess(res, 200, 'Complaint deleted successfully', result);
+});
+
 module.exports = {
   listComplaints,
   getComplaint,
   createComplaint,
   updateStatus,
   addResponse,
+  deleteComplaint,
 };

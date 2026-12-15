@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { MessageSquareWarning, Plus, Send } from 'lucide-react';
+import { MessageSquareWarning, Plus, Send, Trash2 } from 'lucide-react';
 import api, { extractErrorMessage } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import SkeletonLoader from '../../components/SkeletonLoader';
+import ConfirmModal from '../../components/ConfirmModal';
 
 export default function ComplaintsPage() {
   const { user } = useAuth();
@@ -17,6 +18,8 @@ export default function ComplaintsPage() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ subject: '', description: '', category: 'other', priority: 'medium' });
   const [replyText, setReplyText] = useState({});
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchComplaints = async () => {
     setLoading(true);
@@ -69,6 +72,21 @@ export default function ComplaintsPage() {
       fetchComplaints();
     } catch (err) {
       addToast(extractErrorMessage(err), 'error');
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/complaints/${deleteTarget}`);
+      setComplaints((prev) => prev.filter((item) => item._id !== deleteTarget));
+      addToast('Complaint deleted', 'success');
+      setDeleteTarget(null);
+    } catch (err) {
+      addToast(extractErrorMessage(err), 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -163,6 +181,16 @@ export default function ComplaintsPage() {
                   <span className="badge badge-purple">{c.category}</span>
                   <span className={`badge ${c.priority === 'urgent' || c.priority === 'high' ? 'badge-red' : 'badge-yellow'}`}>{c.priority}</span>
                   <span className={`badge ${c.status === 'resolved' ? 'badge-green' : c.status === 'rejected' ? 'badge-red' : 'badge-blue'}`}>{c.status}</span>
+                  {(user?.role === 'ADMIN' ||
+                    (isStudent && (c.studentId?._id === user?._id || c.studentId === user?._id))) && (
+                    <button
+                      className="btn btn-danger btn-sm"
+                      title="Delete complaint"
+                      onClick={() => setDeleteTarget(c._id)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -209,6 +237,16 @@ export default function ComplaintsPage() {
           ))}
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete Complaint"
+        message="Are you sure you want to permanently delete this complaint?"
+        confirmText="Delete"
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }
