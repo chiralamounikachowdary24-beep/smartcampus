@@ -13,6 +13,7 @@ export default function EventsPage() {
   const [events, setEvents] = useState([]);
   const [registeredEventIds, setRegisteredEventIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
+  const [pendingEventId, setPendingEventId] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [selectedRegistrations, setSelectedRegistrations] = useState(null);
   const [registrations, setRegistrations] = useState([]);
@@ -26,8 +27,8 @@ export default function EventsPage() {
     registration_deadline: '',
   });
 
-  const fetchEvents = async () => {
-    setLoading(true);
+  const fetchEvents = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const requests = [api.get('/events')];
       if (user?.role === 'STUDENT') {
@@ -44,7 +45,7 @@ export default function EventsPage() {
     } catch (err) {
       addToast(extractErrorMessage(err), 'error');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -66,22 +67,50 @@ export default function EventsPage() {
   };
 
   const handleRegister = async (eventId) => {
+    if (pendingEventId) return;
+    setPendingEventId(eventId);
     try {
       await api.post(`/events/${eventId}/register`);
+      setRegisteredEventIds((prev) => new Set([...prev, eventId]));
+      setEvents((prev) =>
+        prev.map((ev) =>
+          ev.id === eventId
+            ? { ...ev, registration_count: Number(ev.registration_count || 0) + 1 }
+            : ev
+        )
+      );
       addToast('Registered for event!', 'success');
-      fetchEvents();
+      fetchEvents({ silent: true });
     } catch (err) {
       addToast(extractErrorMessage(err), 'error');
+    } finally {
+      setPendingEventId(null);
     }
   };
 
   const handleCancelRegistration = async (eventId) => {
+    if (pendingEventId) return;
+    setPendingEventId(eventId);
     try {
       await api.delete(`/events/${eventId}/register`);
+      setRegisteredEventIds((prev) => {
+        const next = new Set(prev);
+        next.delete(eventId);
+        return next;
+      });
+      setEvents((prev) =>
+        prev.map((ev) =>
+          ev.id === eventId
+            ? { ...ev, registration_count: Math.max(Number(ev.registration_count || 1) - 1, 0) }
+            : ev
+        )
+      );
       addToast('Registration cancelled', 'success');
-      fetchEvents();
+      fetchEvents({ silent: true });
     } catch (err) {
       addToast(extractErrorMessage(err), 'error');
+    } finally {
+      setPendingEventId(null);
     }
   };
 
@@ -132,7 +161,14 @@ export default function EventsPage() {
       {showCreate && canManage && (
         <form onSubmit={handleCreate} className="glass-card" style={{ marginBottom: '1.5rem' }}>
           <h3 style={{ marginBottom: '1rem' }}>Create New Event</h3>
-          <div className="grid-2">
+          <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+            gap: '1.25rem',
+            alignItems: 'stretch',
+          }}
+        >
             <div className="form-group">
               <label className="form-label">Event Title</label>
               <input className="form-input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
@@ -174,7 +210,14 @@ export default function EventsPage() {
       {loading ? (
         <SkeletonLoader rows={4} />
       ) : (
-        <div className="grid-2">
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+            gap: '1.25rem',
+            alignItems: 'stretch',
+          }}
+        >
           {events.map((ev) => (
             <div key={ev.id} className="glass-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
@@ -212,14 +255,19 @@ export default function EventsPage() {
                       </button>
                       <button
                         className="btn btn-danger btn-sm"
+                        disabled={pendingEventId === ev.id}
                         onClick={() => handleCancelRegistration(ev.id)}
                       >
-                        Cancel
+                        {pendingEventId === ev.id ? 'Cancelling...' : 'Cancel'}
                       </button>
                     </>
                   ) : (
-                    <button className="btn btn-primary btn-sm" onClick={() => handleRegister(ev.id)}>
-                      Register Now
+                    <button
+                      className="btn btn-primary btn-sm"
+                      disabled={pendingEventId === ev.id}
+                      onClick={() => handleRegister(ev.id)}
+                    >
+                      {pendingEventId === ev.id ? 'Registering...' : 'Register Now'}
                     </button>
                   ))}
                 {canManage && (

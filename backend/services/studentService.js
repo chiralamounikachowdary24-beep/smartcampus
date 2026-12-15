@@ -64,6 +64,36 @@ async function getStudentByUserId(userId) {
 }
 
 /**
+ * Ensures a MongoDB STUDENT user has a corresponding row in SQLite `students`.
+ * Useful on ephemeral serverless filesystems (e.g. Vercel /tmp) where SQLite
+ * resets between cold starts while MongoDB Atlas persists.
+ */
+async function ensureStudentProfile(user) {
+  if (!user || user.role !== 'STUDENT') return null;
+
+  const userIdStr = user._id.toString();
+  let student = await getStudentByUserId(userIdStr);
+  if (student) return student;
+
+  // Check if a seeded/existing row matches by email and relink user_id
+  const normalizedEmail = (user.email || '').toLowerCase().trim();
+  const byEmail = await getOne('SELECT * FROM students WHERE LOWER(email) = ?', [normalizedEmail]);
+  if (byEmail) {
+    await runQuery('UPDATE students SET user_id = ? WHERE id = ?', [userIdStr, byEmail.id]);
+    return getStudentByUserId(userIdStr);
+  }
+
+  const generatedStudentId = `STU-${userIdStr.slice(-6).toUpperCase()}`;
+  await runQuery(
+    `INSERT INTO students (user_id, student_id, full_name, email, phone, department_id, year, section, status)
+     VALUES (?, ?, ?, ?, ?, NULL, 1, 'A', 'active')`,
+    [userIdStr, generatedStudentId, user.fullName || 'Student', normalizedEmail, user.phone || '']
+  );
+
+  return getStudentByUserId(userIdStr);
+}
+
+/**
  * Admin-initiated student creation: creates MongoDB User + SQLite student record safely.
  */
 async function createStudent({
@@ -191,6 +221,7 @@ module.exports = {
   getAllStudents,
   getStudentById,
   getStudentByUserId,
+  ensureStudentProfile,
   createStudent,
   updateStudent,
   deleteStudent,

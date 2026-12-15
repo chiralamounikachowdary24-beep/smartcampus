@@ -1,6 +1,7 @@
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/apiResponse');
 const eventService = require('../services/eventService');
+const { ensureStudentProfile } = require('../services/studentService');
 const { logActivity, createNotification } = require('../services/activityService');
 
 const listEvents = asyncHandler(async (req, res) => {
@@ -57,6 +58,7 @@ const deleteEvent = asyncHandler(async (req, res) => {
 });
 
 const registerForEvent = asyncHandler(async (req, res) => {
+  await ensureStudentProfile(req.user);
   const registration = await eventService.registerStudentForEvent(req.params.id, req.user._id);
   await createNotification({
     userId: req.user._id,
@@ -74,6 +76,7 @@ const registerForEvent = asyncHandler(async (req, res) => {
 });
 
 const cancelRegistration = asyncHandler(async (req, res) => {
+  await ensureStudentProfile(req.user);
   const result = await eventService.cancelEventRegistration(req.params.id, req.user._id);
   await logActivity({
     userId: req.user._id,
@@ -85,6 +88,7 @@ const cancelRegistration = asyncHandler(async (req, res) => {
 });
 
 const getMyRegistrations = asyncHandler(async (req, res) => {
+  await ensureStudentProfile(req.user);
   const registrations = await eventService.getMyRegistrations(req.user._id);
   return sendSuccess(res, 200, 'My event registrations fetched successfully', registrations);
 });

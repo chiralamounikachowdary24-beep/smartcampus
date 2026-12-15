@@ -4,6 +4,7 @@ const { runQuery, getOne } = require('../config/sqlite');
 const { generateToken } = require('../utils/jwtHelper');
 const { AppError } = require('../middleware/errorMiddleware');
 const { logActivity, createNotification } = require('./activityService');
+const { ensureStudentProfile } = require('./studentService');
 
 const SALT_ROUNDS = 10;
 
@@ -148,13 +149,7 @@ async function loginUser({ email, password }) {
 async function getLinkedProfile(user) {
   const userIdStr = user._id.toString();
   if (user.role === 'STUDENT') {
-    return getOne(
-      `SELECT s.*, d.department_name, d.department_code
-       FROM students s
-       LEFT JOIN departments d ON s.department_id = d.id
-       WHERE s.user_id = ?`,
-      [userIdStr]
-    );
+    return ensureStudentProfile(user);
   }
   if (user.role === 'FACULTY') {
     return getOne(

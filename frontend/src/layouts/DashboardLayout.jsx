@@ -118,6 +118,7 @@ export default function DashboardLayout() {
           top: 0,
           height: '100vh',
           overflowY: 'auto',
+          overflowX: 'hidden',
         }}
         className={`dashboard-sidebar ${sidebarOpen ? 'open' : ''}`}
       >
@@ -139,8 +140,29 @@ export default function DashboardLayout() {
             borderRadius: '12px',
           }}
         >
-          <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{user?.fullName}</div>
-          <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
+          <div
+            style={{
+              fontWeight: 600,
+              fontSize: '0.9rem',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+            title={user?.fullName}
+          >
+            {user?.fullName}
+          </div>
+          <div
+            style={{
+              fontSize: '0.76rem',
+              color: 'var(--text-muted)',
+              marginBottom: '0.35rem',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+            title={user?.email}
+          >
             {user?.email}
           </div>
           <span className="badge badge-purple">{user?.role}</span>
