@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { config, validateEnv } = require('../config/env');
-const { initializeSQLite } = require('../config/sqlite');
+const { connectSQLite, initializeSQLite } = require('../config/sqlite');
 const { connectMongoose, isMongoConnected } = require('../config/mongodb');
 const app = require('../app');
 
@@ -12,18 +12,20 @@ async function ensureInitialized() {
     initPromise = (async () => {
       validateEnv({ requireMongo: true });
 
-      // On Vercel serverless, copy bundled read-only SQLite DB (if present) to writable /tmp
+      let copiedBundledDb = false;
       if (config.isVercel) {
         const bundledDb = path.resolve(__dirname, '..', 'database', 'campusconnect.db');
         if (fs.existsSync(bundledDb) && !fs.existsSync(config.sqliteDbPath)) {
           fs.copyFileSync(bundledDb, config.sqliteDbPath);
+          copiedBundledDb = true;
         }
       }
 
-      await initializeSQLite();
-      if (!isMongoConnected()) {
-        await connectMongoose();
-      }
+      // Connect SQLite and MongoDB in parallel on cold start
+      await Promise.all([
+        copiedBundledDb ? connectSQLite() : initializeSQLite(),
+        isMongoConnected() ? Promise.resolve() : connectMongoose(),
+      ]);
     })();
   }
   return initPromise;

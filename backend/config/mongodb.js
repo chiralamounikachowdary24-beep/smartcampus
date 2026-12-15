@@ -3,8 +3,9 @@ const mongoose = require('mongoose');
 const { MongoClient } = require('mongodb');
 const { config } = require('./env');
 
-// Ensure SRV lookups for mongodb+srv:// succeed even when local Windows DNS refuses SRV queries
-if (config.mongodbUri && config.mongodbUri.startsWith('mongodb+srv://')) {
+// On local Windows machines where ISP/router DNS refuses SRV queries, use public DNS.
+// On Vercel cloud, use the platform's fast native DNS.
+if (!config.isVercel && config.mongodbUri && config.mongodbUri.startsWith('mongodb+srv://')) {
   dns.setServers(['8.8.8.8', '1.1.1.1']);
 }
 

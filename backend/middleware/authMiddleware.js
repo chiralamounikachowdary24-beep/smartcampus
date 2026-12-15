@@ -2,6 +2,10 @@ const User = require('../models/User');
 const { verifyToken } = require('../utils/jwtHelper');
 const { sendError } = require('../utils/apiResponse');
 
+// Short-lived in-memory cache (30s) to avoid redundant User.findById calls on parallel dashboard requests
+const userCache = new Map();
+const CACHE_TTL_MS = 30 * 1000;
+
 /**
  * Authentication Middleware (Module 4 & Module 5)
  * Supports both HTTP-only cookie (`campusconnect_token`) for browser clients
@@ -31,12 +35,23 @@ async function authenticate(req, res, next) {
       return sendError(res, 401, 'Invalid authentication token.');
     }
 
-    const user = await User.findById(decoded.id).select('-passwordHash');
+    const cached = userCache.get(decoded.id);
+    let user = null;
+    if (cached && cached.expiresAt > Date.now()) {
+      user = cached.user;
+    } else {
+      user = await User.findById(decoded.id).select('-passwordHash').lean();
+      if (user) {
+        userCache.set(decoded.id, { user, expiresAt: Date.now() + CACHE_TTL_MS });
+      }
+    }
+
     if (!user) {
       return sendError(res, 401, 'User associated with this token no longer exists.');
     }
 
     if (!user.isActive) {
+      userCache.delete(decoded.id);
       return sendError(res, 403, 'Account is deactivated. Contact an administrator.');
     }
 
